@@ -1,34 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/contexts/CartContext";
 import { ProductSelectionProvider } from "@/contexts/ProductSelectionContext";
 import ConsoleSuppressor from "@/components/ConsoleSuppressor";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-  fallback: ["system-ui", "arial"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-  fallback: ["monospace"],
-});
-
 export const metadata: Metadata = {
-  title: "Scorched Fabrics - Custom T-Shirts and Apparel",
-  description: "Create your own custom t-shirts, tanks, hoodies and more in our online design studio. Free shipping on orders over $100, no minimums, quality guaranteed.",
+  title: "Scorched Fabrics — Custom T-shirts, Hoodies & Apparel",
+  description: "Create your own custom t-shirts, hoodies and crewnecks. Preview artwork, choose your colors and request a print quote from Scorched Fabrics.",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  themeColor: "#211911",
 };
 
 export default function RootLayout({
@@ -38,9 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body>
         <ErrorBoundary>
           <ConsoleSuppressor />
           <CartProvider>

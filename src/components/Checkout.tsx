@@ -144,14 +144,14 @@ export default function Checkout({ onBack, onClose }: CheckoutProps) {
     <>
       {/* Overlay */}
       <div
-        className="fixed inset-0 bg-black/50 z-50"
+        className="fixed inset-0 bg-[#120e0a88] z-50"
         onClick={onBack}
       />
       
       {/* Checkout Modal */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-2xl bg-white shadow-xl z-50 flex flex-col overflow-y-auto">
+      <div className="sf-checkout fixed right-0 top-0 h-full w-full max-w-2xl bg-[#faf8f3] shadow-xl z-50 flex flex-col overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center gap-4 p-6 border-b sticky top-0 bg-white z-10">
+        <div className="flex items-center gap-4 p-6 border-b sticky top-0 bg-[#faf8f3] z-10">
           <Button
             variant="ghost"
             size="icon"
@@ -357,10 +357,10 @@ export default function Checkout({ onBack, onClose }: CheckoutProps) {
                   </Card>
 
                   {/* Continue to Payment Button */}
-                  <div className="sticky bottom-0 bg-white pt-3 sm:pt-4 pb-4 sm:pb-6 border-t">
+                  <div className="sticky bottom-0 bg-[#faf8f3] pt-3 sm:pt-4 pb-4 sm:pb-6 border-t">
                     <Button
                       type="submit"
-                      className="w-full bg-pink-500 hover:bg-pink-600 text-white text-sm sm:text-base py-2 sm:py-2.5"
+                      className="w-full bg-[#201912] hover:bg-[#856440] text-white text-sm sm:text-base py-2 sm:py-2.5"
                       disabled={isSubmitting}
                     >
                       {isSubmitting ? (

@@ -133,7 +133,7 @@ export default function AccountPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 pt-32 pb-12">
+      <div className="sf-page min-h-screen pt-16 pb-12">
         <div className="container mx-auto px-4">
           <div className="text-center">Loading...</div>
         </div>
@@ -146,7 +146,7 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pt-32 pb-12">
+    <div className="sf-page min-h-screen pt-16 pb-12">
       <div className="container mx-auto px-4 max-w-6xl">
         {/* Header */}
         <div className="mb-8">

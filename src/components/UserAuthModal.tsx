@@ -119,10 +119,10 @@ export default function UserAuthModal({ isOpen, onClose, onSuccess }: UserAuthMo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-gray-900">
+    <div className="sf-auth fixed inset-0 z-50 flex items-center justify-center bg-[#120e0a88] backdrop-blur-sm">
+      <div className="bg-[#faf8f3] rounded-sm shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-[#faf8f3] border-b border-[#d6d4cd] px-6 py-4 flex items-center justify-between">
+          <h2 className="text-2xl font-normal text-[#201912]" style={{ fontFamily: "Editorial, Georgia, serif" }}>
             {isLogin ? "Sign In" : "Create Account"}
           </h2>
           <button
@@ -170,7 +170,7 @@ export default function UserAuthModal({ isOpen, onClose, onSuccess }: UserAuthMo
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-pink-500 hover:bg-pink-600 text-white"
+                className="w-full bg-[#201912] hover:bg-[#856440] text-white"
               >
                 {loading ? "Signing in..." : "Sign In"}
               </Button>
@@ -242,7 +242,7 @@ export default function UserAuthModal({ isOpen, onClose, onSuccess }: UserAuthMo
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-pink-500 hover:bg-pink-600 text-white"
+                className="w-full bg-[#201912] hover:bg-[#856440] text-white"
               >
                 {loading ? "Creating account..." : "Create Account"}
               </Button>
@@ -252,7 +252,7 @@ export default function UserAuthModal({ isOpen, onClose, onSuccess }: UserAuthMo
           <div className="mt-6 text-center">
             <button
               onClick={() => setIsLogin(!isLogin)}
-              className="text-pink-500 hover:text-pink-600 font-medium text-sm"
+              className="text-[#856440] hover:text-[#201912] font-medium text-sm"
             >
               {isLogin
                 ? "Don't have an account? Sign up"

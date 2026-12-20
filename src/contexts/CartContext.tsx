@@ -22,6 +22,7 @@ interface CartContextType {
   updateQuantity: (id: number, quantity: number, size?: string, color?: string, graphic?: string) => void
   updateSize: (id: number, oldSize: string | undefined, newSize: string) => void
   clearCart: () => void
+  replaceCart: (items: CartItem[]) => void
   getTotalPrice: () => number
   getTotalItems: () => number
   isCartOpen: boolean
@@ -114,6 +115,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCartItems([])
   }
 
+  const replaceCart = (items: CartItem[]) => {
+    setCartItems(items)
+  }
+
   const getTotalPrice = () => {
     return cartItems.reduce(
       (total, item) => total + item.price * item.quantity,
@@ -134,6 +139,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateQuantity,
         updateSize,
         clearCart,
+        replaceCart,
         getTotalPrice,
         getTotalItems,
         isCartOpen,
