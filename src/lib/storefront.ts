@@ -29,16 +29,57 @@ export type Product = {
   photo?: string
 }
 
+export type ArtBox = {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type Place = "Center" | "Left chest" | "Back" | "Front and back"
+export type Side = "Front" | "Back"
+export type FontName =
+  | "Block"
+  | "Tall"
+  | "Gothic"
+  | "Sans"
+  | "Serif"
+  | "Slab"
+  | "Script"
+  | "Marker"
+export type TextLayout = "Straight" | "Stacked" | "Arc" | "Round"
+
+export const FONTS: Record<
+  FontName,
+  { family: string; weight: string; upper: boolean }
+> = {
+  Block: { family: "Display", weight: "400", upper: true },
+  Tall: { family: "Bebas", weight: "400", upper: true },
+  Gothic: { family: "Oswald", weight: "600", upper: true },
+  Sans: { family: "Body", weight: "600", upper: true },
+  Serif: { family: "Editorial", weight: "400", upper: false },
+  Slab: { family: "Slab", weight: "400", upper: true },
+  Script: { family: "Script", weight: "400", upper: false },
+  Marker: { family: "Marker", weight: "400", upper: false },
+}
+
+export const TEXT_LAYOUTS: TextLayout[] = ["Straight", "Stacked", "Arc", "Round"]
+
 export type BagItem = {
   key: number
   id: number
   text: string
   color: ColorName
   ink: ColorName
-  place: "Center" | "Left chest"
+  place: Place
+  font?: FontName
+  layout?: TextLayout
   scale: number
   art: string | null
   file: string
+  artBox?: ArtBox | null
+  backBox?: ArtBox | null
+  side?: Side
   sizes: Partial<Record<SizeName, number>>
 }
 
@@ -104,7 +145,7 @@ export const FAQ = [
   ],
   [
     "Can I print on the back?",
-    "Yes. The online mockup shows a front print. Describe a back print or extra placements in your quote request so we can confirm the layout and cost.",
+    "Yes. In the design studio, switch the mockup to Back or choose Front and back, then drag the graphic into place. We’ll confirm the layout and cost with your quote.",
   ],
   [
     "How does pricing work?",

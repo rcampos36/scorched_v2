@@ -45,12 +45,14 @@ import {
   COLORS,
   EMAIL,
   FAQ,
+  FONTS,
   MERCH,
   PANEL_TITLES,
   PHONE,
   PRODUCTS,
   SCENES,
   SIZES,
+  TEXT_LAYOUTS,
   asset,
   contrastInk,
   countSizes,
@@ -58,12 +60,233 @@ import {
   isColorName,
   price,
   sizeDetail,
+  type ArtBox,
   type BagItem,
   type ColorName,
+  type FontName,
   type PanelType,
   type PanelView,
+  type Place,
   type Product,
+  type Side,
+  type TextLayout,
 } from "@/lib/storefront"
+
+const MOCK = 640
+const MOCK_PX = 1920
+const PRINT: Record<number, { x: number; y: number }> = {
+  0: { x: 331, y: 254 },
+  1: { x: 310, y: 293 },
+  2: { x: 323, y: 232 },
+  3: { x: 310, y: 232 },
+}
+const BACK: Record<number, { x: number; y: number }> = {
+  0: { x: 331, y: 272 },
+  1: { x: 305, y: 301 },
+  2: { x: 323, y: 262 },
+  3: { x: 310, y: 256 },
+}
+
+function hasFront(place: Place) {
+  return place !== "Back"
+}
+
+function hasBack(place: Place) {
+  return place === "Back" || place === "Front and back"
+}
+
+function printPoint(id: number, place: Place, side: Side = "Front") {
+  if (side === "Back") return BACK[id] || { x: 320, y: 250 }
+  const base = PRINT[id] || { x: 320, y: 232 }
+  return place === "Left chest" ? { x: base.x + 72, y: base.y - 16 } : base
+}
+
+function textReserve(text: string, layout: TextLayout = "Straight") {
+  if (!text) return 0
+  if (layout === "Stacked") return 92
+  if (layout === "Arc") return 68
+  if (layout === "Round") return 28
+  return 46
+}
+
+function fitArt(
+  image: { width: number; height: number },
+  id: number,
+  place: Place,
+  scale: number,
+  text: string,
+  side: Side = "Front",
+  layout: TextLayout = "Straight",
+): ArtBox {
+  const { x, y } = printPoint(id, place, side)
+  const chest = side === "Front" && place === "Left chest"
+  const reserve = textReserve(text, layout)
+  const maxW = ((chest ? 94 : 229) * scale) / 100
+  const maxH =
+    ((chest ? 85 : (id === 1 ? 148 : 228) - reserve) * scale) / 100
+  const ratio = Math.min(maxW / image.width, maxH / image.height)
+  const w = image.width * ratio
+  const h = image.height * ratio
+  return {
+    x: x - w / 2,
+    y: y - h / 2 - (reserve ? reserve / 2 : 0),
+    w,
+    h,
+  }
+}
+
+function fontSpec(font: FontName, size: number) {
+  const face = FONTS[font] || FONTS.Block
+  return face.weight + " " + size + "px " + face.family + ", sans-serif"
+}
+
+function printLabel(text: string, font: FontName) {
+  const value = text.trim()
+  return (FONTS[font] || FONTS.Block).upper ? value.toUpperCase() : value
+}
+
+async function loadPrintFont(font: FontName) {
+  const face = FONTS[font] || FONTS.Block
+  await document.fonts.load(face.weight + " 52px " + face.family)
+}
+
+function drawCurved(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  layout: "Arc" | "Round",
+) {
+  const chars = [...text]
+  if (!chars.length || radius <= 0) return
+  const widths = chars.map((ch) => ctx.measureText(ch).width)
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  if (layout === "Round") {
+    const topCount = Math.ceil(chars.length / 2)
+    const top = chars.slice(0, topCount)
+    const bottom = chars.slice(topCount)
+    const gap = Math.max(1.4, radius * 0.028)
+    const placeArc = (slice: string[], mid: number, flip: boolean) => {
+      if (!slice.length) return
+      const sliceWidths = slice.map((ch) => ctx.measureText(ch).width)
+      const total =
+        sliceWidths.reduce((sum, width) => sum + width, 0) +
+        gap * Math.max(0, slice.length - 1)
+      let angle = flip
+        ? mid + total / radius / 2
+        : mid - total / radius / 2
+      slice.forEach((ch, i) => {
+        const width = sliceWidths[i]
+        const at = flip
+          ? angle - width / 2 / radius
+          : angle + width / 2 / radius
+        ctx.save()
+        ctx.translate(cx + Math.cos(at) * radius, cy + Math.sin(at) * radius)
+        ctx.rotate(at + Math.PI / 2 + (flip ? Math.PI : 0))
+        ctx.fillText(ch, 0, 0)
+        ctx.restore()
+        angle += (flip ? -1 : 1) * ((width + gap) / radius)
+      })
+    }
+    placeArc(top, -Math.PI / 2, false)
+    placeArc(bottom, Math.PI / 2, true)
+    return
+  }
+  const gap = Math.max(1.2, radius * 0.018)
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) + gap * (chars.length - 1)
+  let angle = -Math.PI / 2 - total / radius / 2
+  chars.forEach((ch, i) => {
+    const width = widths[i]
+    const mid = angle + width / 2 / radius
+    ctx.save()
+    ctx.translate(cx + Math.cos(mid) * radius, cy + Math.sin(mid) * radius)
+    ctx.rotate(mid + Math.PI / 2)
+    ctx.fillText(ch, 0, 0)
+    ctx.restore()
+    angle += (width + gap) / radius
+  })
+}
+
+function drawPrintText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  width: number,
+  scale: number,
+  ink: ColorName,
+  font: FontName,
+  layout: TextLayout,
+  aroundArt = false,
+) {
+  const label = printLabel(text, font)
+  if (!label) return
+  ctx.fillStyle = COLORS[ink]
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  if (layout === "Stacked") {
+    const lines = label.includes(" ") ? label.split(/\s+/) : [...label]
+    let size = (54 * scale) / 100
+    const maxH = Math.max(128, width * 1.28)
+    while (size > 11) {
+      ctx.font = fontSpec(font, size)
+      const lineH = size * 1.04
+      const widest = Math.max(...lines.map((line) => ctx.measureText(line).width))
+      if (widest <= width && lineH * lines.length <= maxH) break
+      size -= 1
+    }
+    ctx.font = fontSpec(font, size)
+    const lineH = size * 1.04
+    const top = y - ((lines.length - 1) * lineH) / 2
+    lines.forEach((line, i) => ctx.fillText(line, x, top + i * lineH, width))
+    return
+  }
+  if (layout === "Arc" || layout === "Round") {
+    let size = (layout === "Round" ? (aroundArt ? 28 : 44) : 42) * (scale / 100)
+    const radius =
+      layout === "Round"
+        ? aroundArt
+          ? Math.max(52, width * 0.46)
+          : Math.max(34, width * 0.2)
+        : Math.max(52, width * 0.58)
+    while (size > 10) {
+      ctx.font = fontSpec(font, size)
+      const needed = ctx.measureText(label).width
+      const room = layout === "Round" ? radius * Math.PI * 1.55 : radius * Math.PI * 0.92
+      if (needed <= room) break
+      size -= 1
+    }
+    ctx.font = fontSpec(font, size)
+    drawCurved(
+      ctx,
+      label,
+      x,
+      layout === "Arc" ? y + radius * 0.72 : y,
+      radius,
+      layout,
+    )
+    return
+  }
+  ctx.font = fontSpec(font, 52)
+  const size = Math.min(
+    (54 * scale) / 100,
+    (52 * width) / Math.max(1, ctx.measureText(label).width),
+  )
+  ctx.font = fontSpec(font, size)
+  ctx.fillText(label, x, y, width)
+}
+
+function scaleBox(box: ArtBox, from: number, to: number): ArtBox {
+  const factor = from ? to / from : 1
+  const cx = box.x + box.w / 2
+  const cy = box.y + box.h / 2
+  const w = box.w * factor
+  const h = box.h * factor
+  return { x: cx - w / 2, y: cy - h / 2, w, h }
+}
 
 function Logo({ reverse = false }: { reverse?: boolean }) {
   return (
@@ -124,21 +347,28 @@ function loadImg(url: string) {
 }
 
 let sprite: Promise<HTMLImageElement> | undefined
+let backSprite: Promise<HTMLImageElement> | undefined
 const blanks = new Map<string, HTMLCanvasElement>()
 
-async function garment(id: number, color: ColorName) {
-  const key = id + color
+async function garment(id: number, color: ColorName, side: Side = "Front") {
+  const key = id + color + side
   const cached = blanks.get(key)
   if (cached) return cached
-  const photo = await (sprite ??= loadImg(asset("blanks")))
+  const photo = await (side === "Back"
+    ? (backSprite ??= loadImg(asset("blanks-back")))
+    : (sprite ??= loadImg(asset("blanks"))))
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 640
+  canvas.width = canvas.height = MOCK_PX
   const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) return canvas
-  const ox = (id % 2) * 627
-  const oy = id >= 2 ? 627 : 0
-  ctx.drawImage(photo, ox, oy, 627, 627, 6, 7, 627, 627)
-  const img = ctx.getImageData(0, 0, 640, 640)
+  const cell = photo.naturalWidth / 2
+  const ox = (id % 2) * cell
+  const oy = id >= 2 ? cell : 0
+  const scale = MOCK_PX / MOCK
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = "high"
+  ctx.drawImage(photo, ox, oy, cell, cell, 6 * scale, 7 * scale, 627 * scale, 627 * scale)
+  const img = ctx.getImageData(0, 0, MOCK_PX, MOCK_PX)
   const data = img.data
   const target = COLORS[color]
     .slice(1)
@@ -166,6 +396,10 @@ function Mock({
   ink = "White",
   scale = 80,
   place = "Center",
+  side = "Front",
+  artBox,
+  font = "Block",
+  layout = "Straight",
   canvasRef,
 }: {
   p: Product
@@ -174,7 +408,11 @@ function Mock({
   text?: string
   ink?: ColorName
   scale?: number
-  place?: "Center" | "Left chest"
+  place?: Place
+  side?: Side
+  artBox?: ArtBox | null
+  font?: FontName
+  layout?: TextLayout
   canvasRef?: RefObject<HTMLCanvasElement | null>
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null)
@@ -182,54 +420,66 @@ function Mock({
     let off = false
     if (!p.photo && color) {
       ;(async () => {
-        const shirt = await garment(p.id, color)
+        const shirt = await garment(p.id, color, side)
         const image = art ? await loadImg(art) : null
         await document.fonts.ready
-        if (text) await document.fonts.load("52px Display")
+        if (text) await loadPrintFont(font)
         if (off || !ref.current) return
         const canvas = ref.current
         const ctx = canvas.getContext("2d")
         if (!ctx) return
-        ctx.clearRect(0, 0, 640, 640)
-        ctx.drawImage(shirt, 0, 0)
-        let x = place === "Left chest" ? 393 : 320
-        let y = [254, 293, 232, 232][p.id]
-        const width = ((place === "Left chest" ? 94 : 229) * scale) / 100
-        const height = p.id === 1 ? 148 : 228
-        if (image) {
-          const ratio = Math.min(
-            width / image.width,
-            ((place === "Left chest" ? 85 : height - (text ? 46 : 0)) * scale) /
-              100 /
-              image.height,
-          )
-          ctx.drawImage(
-            image,
-            x - (image.width * ratio) / 2,
-            y - (image.height * ratio) / 2 - (text ? 22 : 0),
-            image.width * ratio,
-            image.height * ratio,
-          )
-          if (text) y += (image.height * ratio) / 2 + 5
+        const zoom = canvas.width / MOCK
+        ctx.setTransform(zoom, 0, 0, zoom, 0, 0)
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = "high"
+        ctx.clearRect(0, 0, MOCK, MOCK)
+        ctx.drawImage(shirt, 0, 0, MOCK, MOCK)
+        const point = printPoint(p.id, place, side)
+        let x = point.x
+        let y = point.y
+        const chest = side === "Front" && place === "Left chest"
+        const width = ((chest ? 94 : 229) * scale) / 100
+        const showPrint = side === "Back" ? hasBack(place) : hasFront(place)
+        const box =
+          image && showPrint && artBox
+            ? artBox
+            : image && showPrint
+              ? fitArt(image, p.id, place, scale, text, side, layout)
+              : null
+        if (image && box) {
+          ctx.drawImage(image, box.x, box.y, box.w, box.h)
+          x = box.x + box.w / 2
+          if (text && layout !== "Round") {
+            y = box.y + box.h + (layout === "Stacked" ? 28 : 18)
+          }
+          if (text && layout === "Round") {
+            y = box.y + box.h / 2
+          }
         }
-        if (text) {
-          ctx.font = "52px Display, sans-serif"
-          ctx.textAlign = "center"
-          ctx.textBaseline = "middle"
-          ctx.fillStyle = COLORS[ink]
-          const size = Math.min(
-            (54 * scale) / 100,
-            (52 * width) / ctx.measureText(text.toUpperCase()).width,
+        if (text && showPrint) {
+          const textWidth =
+            layout === "Round" && box
+              ? Math.max(width, Math.max(box.w, box.h) + 42)
+              : width
+          drawPrintText(
+            ctx,
+            text,
+            x,
+            y,
+            textWidth,
+            scale,
+            ink,
+            font,
+            layout,
+            Boolean(box),
           )
-          ctx.font = size + "px Display, sans-serif"
-          ctx.fillText(text.toUpperCase(), x, y, width)
         }
       })().catch(() => {})
     }
     return () => {
       off = true
     }
-  }, [p, color, art, text, ink, scale, place])
+  }, [p, color, art, text, ink, scale, place, side, artBox, font, layout])
 
   if (p.photo) {
     return (
@@ -248,11 +498,137 @@ function Mock({
         ref.current = node
         if (canvasRef) canvasRef.current = node
       }}
-      width={640}
-      height={640}
+      width={MOCK_PX}
+      height={MOCK_PX}
       role="img"
-      aria-label={(color || "") + " " + p.name + " mockup"}
+      aria-label={(color || "") + " " + p.name + " " + side.toLowerCase() + " mockup"}
     />
+  )
+}
+
+function ArtStage({
+  box,
+  selected,
+  onChange,
+  onSelect,
+  onDeselect,
+}: {
+  box: ArtBox
+  selected: boolean
+  onChange: (box: ArtBox) => void
+  onSelect: () => void
+  onDeselect: () => void
+}) {
+  const stage = useRef<HTMLDivElement | null>(null)
+  const drag = useRef<{
+    mode: "move" | "nw" | "ne" | "sw" | "se"
+    start: ArtBox
+    x: number
+    y: number
+  } | null>(null)
+
+  function local(event: React.PointerEvent) {
+    const rect = stage.current!.getBoundingClientRect()
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * MOCK,
+      y: ((event.clientY - rect.top) / rect.height) * MOCK,
+    }
+  }
+
+  function clamp(next: ArtBox): ArtBox {
+    const w = Math.max(28, next.w)
+    const h = Math.max(28, next.h)
+    return {
+      x: Math.min(MOCK - 16, Math.max(16 - w, next.x)),
+      y: Math.min(MOCK - 16, Math.max(16 - h, next.y)),
+      w,
+      h,
+    }
+  }
+
+  function begin(
+    event: React.PointerEvent,
+    mode: "move" | "nw" | "ne" | "sw" | "se",
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    onSelect()
+    const point = local(event)
+    drag.current = { mode, start: box, x: point.x, y: point.y }
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {}
+  }
+
+  function move(event: React.PointerEvent) {
+    if (!drag.current) return
+    const point = local(event)
+    const dx = point.x - drag.current.x
+    const dy = point.y - drag.current.y
+    const start = drag.current.start
+    if (drag.current.mode === "move") {
+      onChange(clamp({ ...start, x: start.x + dx, y: start.y + dy }))
+      return
+    }
+    let { x, y, w, h } = start
+    if (drag.current.mode.includes("e")) w = start.w + dx
+    if (drag.current.mode.includes("s")) h = start.h + dy
+    if (drag.current.mode.includes("w")) {
+      w = start.w - dx
+      x = start.x + dx
+    }
+    if (drag.current.mode.includes("n")) {
+      h = start.h - dy
+      y = start.y + dy
+    }
+    if (w < 28) {
+      if (drag.current.mode.includes("w")) x = start.x + start.w - 28
+      w = 28
+    }
+    if (h < 28) {
+      if (drag.current.mode.includes("n")) y = start.y + start.h - 28
+      h = 28
+    }
+    onChange(clamp({ x, y, w, h }))
+  }
+
+  function end() {
+    drag.current = null
+  }
+
+  return (
+    <div
+      className="art-stage"
+      ref={stage}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onDeselect()
+      }}
+    >
+      <div
+        className={"art-box" + (selected ? "" : " idle")}
+        style={{
+          left: (box.x / MOCK) * 100 + "%",
+          top: (box.y / MOCK) * 100 + "%",
+          width: (box.w / MOCK) * 100 + "%",
+          height: (box.h / MOCK) * 100 + "%",
+        }}
+        onPointerDown={(event) => begin(event, "move")}
+      >
+        {selected &&
+          (["nw", "ne", "sw", "se"] as const).map((corner) => (
+            <button
+              key={corner}
+              type="button"
+              className={"art-handle " + corner}
+              aria-label={"Resize artwork from the " + corner + " corner"}
+              onPointerDown={(event) => begin(event, corner)}
+            />
+          ))}
+      </div>
+    </div>
   )
 }
 
@@ -768,16 +1144,24 @@ function Designer({
     text: "",
     color: (view.options?.color || initial.color || "Black") as ColorName,
     ink: contrastInk((view.options?.color || initial.color || "Black") as ColorName),
-    place: "Center" as const,
+    place: "Center" as Place,
+    font: "Block" as FontName,
+    layout: "Straight" as TextLayout,
     scale: 80,
     art: null as string | null,
     file: "",
+    artBox: null as ArtBox | null,
+    backBox: null as ArtBox | null,
+    side: (view.options?.place === "Back" ? "Back" : "Front") as Side,
+    artNat: null as { width: number; height: number } | null,
     sizes: { M: 1 } as Partial<Record<(typeof SIZES)[number], number>>,
     ...view.options,
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [selected, setSelected] = useState(Boolean(view.options?.art))
   const canvas = useRef<HTMLCanvasElement | null>(null)
+  const currentBox = design.side === "Back" ? design.backBox : design.artBox
 
   function change(patch: Partial<typeof design>) {
     setDesign((prev) => ({
@@ -807,12 +1191,47 @@ function Designer({
     const url = URL.createObjectURL(file)
     try {
       const image = await loadImg(url)
-      const factor = Math.min(1, 960 / Math.max(image.width, image.height))
+      const factor = Math.min(1, 2048 / Math.max(image.width, image.height))
       const preview = document.createElement("canvas")
       preview.width = Math.max(1, Math.round(image.width * factor))
       preview.height = Math.max(1, Math.round(image.height * factor))
-      preview.getContext("2d")?.drawImage(image, 0, 0, preview.width, preview.height)
-      change({ art: preview.toDataURL("image/webp", 0.92), file: file.name })
+      const previewCtx = preview.getContext("2d")
+      if (previewCtx) {
+        previewCtx.imageSmoothingEnabled = true
+        previewCtx.imageSmoothingQuality = "high"
+        previewCtx.drawImage(image, 0, 0, preview.width, preview.height)
+      }
+      const artNat = { width: preview.width, height: preview.height }
+      const side = design.side
+      const place: Place =
+        side === "Back"
+          ? hasFront(design.place)
+            ? "Front and back"
+            : "Back"
+          : hasBack(design.place)
+            ? "Front and back"
+            : design.place === "Left chest"
+              ? "Left chest"
+              : "Center"
+      const box = fitArt(
+        artNat,
+        product.id,
+        place,
+        design.scale,
+        design.text,
+        side,
+        design.layout,
+      )
+      change({
+        art: preview.toDataURL("image/webp", 0.95),
+        file: file.name,
+        artNat,
+        place,
+        side,
+        artBox: side === "Front" ? box : design.artBox,
+        backBox: side === "Back" ? box : design.backBox,
+      })
+      setSelected(true)
     } catch {
       setError("This image couldn't be opened. Try another file.")
     } finally {
@@ -831,23 +1250,118 @@ function Designer({
 
   return (
     <div className="designer">
-      <div className="proof">
-        <div>
-          <Mock
-            p={product}
-            color={design.color}
-            art={design.art}
-            text={design.text}
-            ink={design.ink}
-            scale={design.scale}
-            place={design.place}
-            canvasRef={canvas}
-          />
+      <div
+        className="proof"
+        onPointerDown={(event) => {
+          if (!(event.target as HTMLElement).closest(".art-box, .side-toggle")) {
+            setSelected(false)
+          }
+        }}
+      >
+        <div className="proof-frame">
+          <div className="mock-stage">
+            <Mock
+              p={product}
+              color={design.color}
+              art={design.art}
+              text={design.text}
+              ink={design.ink}
+              scale={design.scale}
+              place={design.place}
+              side={design.side}
+              artBox={currentBox}
+              font={design.font || "Block"}
+              layout={design.layout || "Straight"}
+              canvasRef={canvas}
+            />
+            {design.art && currentBox && (
+              <ArtStage
+                box={currentBox}
+                selected={selected}
+                onSelect={() => setSelected(true)}
+                onDeselect={() => setSelected(false)}
+                onChange={(box) =>
+                  change({
+                    ...(design.side === "Back" ? { backBox: box } : { artBox: box }),
+                    scale: Math.round(
+                      Math.min(
+                        160,
+                        Math.max(
+                          20,
+                          (box.w /
+                            (design.side === "Front" && design.place === "Left chest"
+                              ? 94
+                              : 229)) *
+                            100,
+                        ),
+                      ),
+                    ),
+                  })
+                }
+              />
+            )}
+          </div>
         </div>
+        {!product.photo && (
+          <div className="side-toggle" role="group" aria-label="Garment side">
+            {(["Front", "Back"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                aria-pressed={design.side === side}
+                onClick={() => {
+                  setSelected(false)
+                  if (side === "Back" && design.artNat && !design.backBox) {
+                    change({
+                      side,
+                      place: hasFront(design.place) ? "Front and back" : "Back",
+                      backBox: fitArt(
+                        design.artNat,
+                        product.id,
+                        "Back",
+                        design.scale,
+                        design.text,
+                        "Back",
+                        design.layout,
+                      ),
+                    })
+                    return
+                  }
+                  if (side === "Front" && design.artNat && !design.artBox) {
+                    change({
+                      side,
+                      place: hasBack(design.place) ? "Front and back" : "Center",
+                      artBox: fitArt(
+                        design.artNat,
+                        product.id,
+                        "Center",
+                        design.scale,
+                        design.text,
+                        "Front",
+                        design.layout,
+                      ),
+                    })
+                    return
+                  }
+                  change({ side })
+                }}
+              >
+                {side}
+              </button>
+            ))}
+          </div>
+        )}
         {!product.photo && (
           <button className="under" disabled={busy} onClick={download}>
             Save mockup <Download />
           </button>
+        )}
+        {design.art && (
+          <p className="help art-help">
+            {selected
+              ? "Drag the graphic to move it. Pull a corner to resize. Click outside to hide the adjuster."
+              : "Click the graphic to adjust it."}
+          </p>
         )}
       </div>
       <div className="editor">
@@ -869,7 +1383,34 @@ function Designer({
                 value={product.id}
                 onChange={(event) => {
                   const next = findProduct(+event.target.value)
-                  if (next) setProduct(next)
+                  if (!next) return
+                  setProduct(next)
+                  if (design.artNat) {
+                    change({
+                      artBox: hasFront(design.place)
+                        ? fitArt(
+                            design.artNat,
+                            next.id,
+                            design.place,
+                            design.scale,
+                            design.text,
+                            "Front",
+                            design.layout,
+                          )
+                        : design.artBox,
+                      backBox: hasBack(design.place)
+                        ? fitArt(
+                            design.artNat,
+                            next.id,
+                            design.place,
+                            design.scale,
+                            design.text,
+                            "Back",
+                            design.layout,
+                          )
+                        : design.backBox,
+                    })
+                  }
                 }}
               >
                 {PRODUCTS.map((item) => (
@@ -894,13 +1435,21 @@ function Designer({
                 />
               ))}
             </div>
-            <h4>Front artwork</h4>
+            <h4>Artwork</h4>
             {design.art ? (
               <div className="row file">
                 <span>{design.file}</span>
                 <button
                   aria-label="Remove artwork"
-                  onClick={() => change({ file: "", art: null })}
+                  onClick={() =>
+                    change({
+                      file: "",
+                      art: null,
+                      artBox: null,
+                      backBox: null,
+                      artNat: null,
+                    })
+                  }
                 >
                   <Trash2 />
                 </button>
@@ -929,6 +1478,68 @@ function Designer({
                 onChange={(event) => change({ text: event.target.value })}
               />
             </label>
+            <h4>
+              Font <span>{design.font}</span>
+            </h4>
+            <div className="fonts" role="group" aria-label="Font">
+              {(Object.keys(FONTS) as FontName[]).map((font) => (
+                <button
+                  key={font}
+                  type="button"
+                  aria-pressed={design.font === font}
+                  onClick={() => change({ font })}
+                  style={{ fontFamily: FONTS[font].family + ", sans-serif" }}
+                >
+                  Ag
+                  <span>{font}</span>
+                </button>
+              ))}
+            </div>
+            <h4>
+              Text layout <span>{design.layout}</span>
+            </h4>
+            <div className="layouts" role="group" aria-label="Text layout">
+              {TEXT_LAYOUTS.map((layout) => (
+                <button
+                  key={layout}
+                  type="button"
+                  aria-pressed={design.layout === layout}
+                  onClick={() => {
+                    if (!design.artNat) {
+                      change({ layout })
+                      return
+                    }
+                    change({
+                      layout,
+                      artBox: hasFront(design.place)
+                        ? fitArt(
+                            design.artNat,
+                            product.id,
+                            design.place,
+                            design.scale,
+                            design.text,
+                            "Front",
+                            layout,
+                          )
+                        : design.artBox,
+                      backBox: hasBack(design.place)
+                        ? fitArt(
+                            design.artNat,
+                            product.id,
+                            design.place,
+                            design.scale,
+                            design.text,
+                            "Back",
+                            layout,
+                          )
+                        : design.backBox,
+                    })
+                  }}
+                >
+                  {layout}
+                </button>
+              ))}
+            </div>
             {(design.text || design.art) && (
               <div className="adjust">
                 {design.text && (
@@ -952,14 +1563,49 @@ function Designer({
                   Placement
                   <select
                     value={design.place}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const place = event.target.value as Place
+                      const side: Side = place === "Back" ? "Back" : "Front"
                       change({
-                        place: event.target.value as "Center" | "Left chest",
+                        place,
+                        side,
+                        artBox:
+                          design.artNat && hasFront(place)
+                            ? fitArt(
+                                design.artNat,
+                                product.id,
+                                place,
+                                design.scale,
+                                design.text,
+                                "Front",
+                                design.layout,
+                              )
+                            : hasFront(place)
+                              ? design.artBox
+                              : null,
+                        backBox:
+                          design.artNat && hasBack(place)
+                            ? design.backBox ||
+                              fitArt(
+                                design.artNat,
+                                product.id,
+                                place,
+                                design.scale,
+                                design.text,
+                                "Back",
+                                design.layout,
+                              )
+                            : hasBack(place)
+                              ? design.backBox
+                              : null,
                       })
-                    }
+                      setSelected(Boolean(design.art))
+                    }}
                   >
                     <option>Center</option>
                     <option>Left chest</option>
+                    <option>Back</option>
+                    <option>Front and back</option>
                   </select>
                 </label>
                 <label>
@@ -967,9 +1613,20 @@ function Designer({
                   <input
                     type="range"
                     min={30}
-                    max={100}
+                    max={160}
                     value={design.scale}
-                    onChange={(event) => change({ scale: +event.target.value })}
+                    onChange={(event) => {
+                      const scale = +event.target.value
+                      change({
+                        scale,
+                        artBox: design.artBox
+                          ? scaleBox(design.artBox, design.scale, scale)
+                          : design.artBox,
+                        backBox: design.backBox
+                          ? scaleBox(design.backBox, design.scale, scale)
+                          : design.backBox,
+                      })
+                    }}
                   />
                 </label>
               </div>
@@ -1052,6 +1709,12 @@ function Item({
           ink={order?.ink}
           scale={order?.scale}
           place={order?.place}
+          font={order?.font}
+          layout={order?.layout}
+          side={order?.place === "Back" ? "Back" : order?.side || "Front"}
+          artBox={
+            order?.place === "Back" ? order?.backBox || order?.artBox : order?.artBox
+          }
         />
       </span>
       <span>
@@ -1219,9 +1882,19 @@ function Quote({
         product?.name,
         order.color,
         sizeDetail(order.sizes),
-        order.text && "Text “" + order.text + "” in " + order.ink,
+        order.text &&
+          "Text “" +
+            order.text +
+            "” in " +
+            order.ink +
+            ", " +
+            (order.font || "Block") +
+            ", " +
+            (order.layout || "Straight"),
         order.file && "Artwork file " + order.file,
-        order.place && order.id < 10 && order.place + " print, " + order.scale + "%",
+        order.place &&
+          order.id < 10 &&
+          order.place + " print, " + order.scale + "%",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -1509,7 +2182,13 @@ function bagToCart(bag: BagItem[]): CartItem[] {
         id: order.id * 1000 + items.length,
         image: product.photo || "/assets/blanks.webp",
         title: product.name,
-        description: [order.color, order.text, order.place]
+        description: [
+          order.color,
+          order.text,
+          order.place,
+          order.font,
+          order.layout,
+        ]
           .filter(Boolean)
           .join(" · "),
         price: product.price,
