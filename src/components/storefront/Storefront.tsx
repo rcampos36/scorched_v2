@@ -57,7 +57,6 @@ import {
   contrastInk,
   countSizes,
   findProduct,
-  isColorName,
   price,
   sizeDetail,
   type ArtBox,
@@ -1986,25 +1985,28 @@ function Designer({
                 </button>
               ))}
             </div>
+            {design.text.trim() && (
+              <>
+                <h4>
+                  Text color <span>{design.ink}</span>
+                </h4>
+                <div className="colors" role="group" aria-label="Text color">
+                  {(Object.keys(COLORS) as ColorName[]).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-pressed={design.ink === color}
+                      onClick={() => change({ ink: color })}
+                      aria-label={color + " text"}
+                      title={color}
+                      style={{ "--chip": COLORS[color] } as CSSProperties}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
             {(design.text || design.art) && (
               <div className="adjust">
-                {design.text && (
-                  <label>
-                    Text color
-                    <select
-                      value={design.ink}
-                      onChange={(event) => {
-                        if (isColorName(event.target.value)) {
-                          change({ ink: event.target.value })
-                        }
-                      }}
-                    >
-                      {(Object.keys(COLORS) as ColorName[]).map((color) => (
-                        <option key={color}>{color}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
                 <label>
                   Placement
                   <select
