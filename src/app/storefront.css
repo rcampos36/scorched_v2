@@ -263,6 +263,7 @@ button.bag b {
 .primary {
   background: var(--ink);
   color: var(--paper);
+  border: 1px solid transparent;
 }
 .primary:hover,
 .dark:hover {
@@ -279,20 +280,12 @@ button.bag b {
 }
 .outline {
   position: relative;
-  min-height: 40px;
-  padding: 6px 0;
-  gap: 14px;
-  font-weight: 470;
-}
-.outline:after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.65;
+  min-height: 56px;
+  padding: 12px 27px;
+  gap: 27px;
+  font-weight: 530;
+  border: 1px solid #fff8ea99;
+  color: var(--ivory);
 }
 .outline:hover svg {
   transform: translateY(3px);
@@ -393,8 +386,14 @@ footer em,
   margin: clamp(23px, 1.95vw, 38px) 0 0;
 }
 .actions {
-  gap: clamp(28px, 2.65vw, 56px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 30rem);
+  gap: clamp(16px, 1.6vw, 28px);
   margin-top: clamp(29px, 2.5vw, 50px);
+}
+.actions .btn {
+  width: 100%;
 }
 .paging,
 .tag {
@@ -1372,7 +1371,8 @@ footer a:not(.logo):hover {
   .actions .btn {
     gap: 13px;
   }
-  .actions .primary {
+  .actions .primary,
+  .actions .outline {
     padding-inline: 19px;
   }
   .backdrop img {
@@ -1525,12 +1525,10 @@ footer a:not(.logo):hover {
     gap: 10px;
     letter-spacing: 0.08em;
   }
-  .actions .primary {
+  .actions .primary,
+  .actions .outline {
     padding: 12px 17px;
     min-height: 48px;
-  }
-  .actions .outline {
-    min-height: 33px;
   }
   .btn svg {
     width: 16px;
@@ -1610,7 +1608,8 @@ footer a:not(.logo):hover {
     font-size: 9px;
     gap: 6px;
   }
-  .actions .primary {
+  .actions .primary,
+  .actions .outline {
     padding-inline: 12px;
   }
   .band span {
