@@ -79,6 +79,8 @@ export type BagItem = {
   file: string
   artBox?: ArtBox | null
   backBox?: ArtBox | null
+  textBox?: ArtBox | null
+  backTextBox?: ArtBox | null
   side?: Side
   sizes: Partial<Record<SizeName, number>>
 }
@@ -145,7 +147,7 @@ export const FAQ = [
   ],
   [
     "Can I print on the back?",
-    "Yes. In the design studio, switch the mockup to Back or choose Front and back, then drag the graphic into place. We’ll confirm the layout and cost with your quote.",
+    "Yes. In the design studio, switch the mockup to Back or choose Front and back, then drag the graphic or text into place. We’ll confirm the layout and cost with your quote.",
   ],
   [
     "How does pricing work?",
